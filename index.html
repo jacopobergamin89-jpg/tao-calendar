@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#e11d48" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="TAO Calendar" />
+  <title>TAO Calendar</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E💊%3C/text%3E%3C/svg%3E" />
+
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #fff1f2 0%, #ffffff 50%, #fefce8 100%);
+      min-height: 100vh;
+      color: #1c1917;
+      padding: 16px;
+    }
+    .wrap { max-width: 640px; margin: 0 auto; }
+
+    header { text-align: center; margin-bottom: 24px; padding-top: 8px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 12px; border-radius: 999px;
+      background: #ffe4e6; color: #be123c;
+      font-size: 11px; font-weight: 600;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    h1 {
+      font-family: Georgia, serif;
+      font-weight: 400;
+      font-size: 28px;
+      color: #292524;
+      margin: 0 0 4px 0;
+    }
+    .sub { color: #78716c; font-size: 14px; margin: 0; }
+
+    .card {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(10px);
+      border-radius: 20px;
+      padding: 24px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    /* UPLOAD ZONE — fix centratura */
+    .upload-zone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      border: 2px dashed #d6d3d1;
+      border-radius: 16px;
+      padding: 40px 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: rgba(255,255,255,0.5);
+      width: 100%;
+    }
+    .upload-zone:hover, .upload-zone.drag {
+      border-color: #fb7185;
+      background: #fff1f2;
+    }
+    .upload-zone svg {
+      width: 40px;
+      height: 40px;
+      color: #a8a29e;
+      display: block;
+      margin: 0 auto;
+    }
+    .upload-zone p { margin: 12px 0 4px; color: #44403c; font-weight: 500; }
+    .upload-zone .hint { color: #78716c; font-size: 13px; margin: 0; }
+
+    input[type=file] { display: none; }
+
+    button {
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 500;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 20px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    button:active { transform: scale(0.98); }
+    .btn-primary {
+      background: #e11d48; color: white;
+      width: 100%; padding: 16px;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-primary:hover { background: #be123c; }
+    .btn-primary:disabled { background: #d6d3d1; cursor: not-allowed; }
+    .btn-secondary {
+      background: white; color: #44403c;
+      border: 1px solid #e7e5e4;
+    }
+    .btn-ghost {
+      background: transparent; color: #78716c;
+      width: 100%; padding: 12px;
+    }
+    .btn-ghost:hover { color: #e11d48; }
+
+    .loader {
+      display: inline-block;
+      width: 40px; height: 40px;
+      border: 3px solid #fee2e2;
+      border-top-color: #e11d48;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .summary { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; text-align: center; }
+    .summary .val { font-family: Georgia, serif; font-size: 24px; color: #292524; }
+    .summary .lbl { font-size: 10px; color: #78716c; text-transform: uppercase; letter-spacing: 0.1em; }
+
+    .info-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 14px;
+      background: #fef3c7;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: #78350f;
+    }
+    .info-row strong { color: #451a03; }
+
+    .dose-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid #f5f5f4;
+    }
+    .dose-row:last-child { border: none; }
+    .dose-date { min-width: 70px; }
+    .dose-date .day { font-weight: 700; font-size: 11px; color: #292524; }
+    .dose-date .num { font-size: 11px; color: #78716c; }
+    .dose-row select {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid #e7e5e4;
+      border-radius: 10px;
+      background: white;
+      font-size: 14px;
+      font-family: inherit;
+      color: #292524;
+    }
+    .dose-row .del {
+      background: transparent;
+      color: #d6d3d1;
+      padding: 4px 8px;
+      font-size: 18px;
+      line-height: 1;
+    }
+    .dose-row .del:hover { color: #e11d48; }
+
+    .form-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 16px;
+      background: white;
+      border-radius: 14px;
+      margin-bottom: 8px;
+    }
+    .form-row label { flex: 1; font-size: 14px; color: #44403c; font-weight: 500; }
+    .form-row input {
+      padding: 8px 12px;
+      border: 1px solid #e7e5e4;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      color: #292524;
+    }
+    .form-row .static-value {
+      font-family: inherit;
+      font-size: 14px;
+      color: #44403c;
+      font-weight: 600;
+      background: #f5f5f4;
+      padding: 6px 12px;
+      border-radius: 8px;
+    }
+
+    .alert {
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      margin-bottom: 12px;
+      display: flex; gap: 8px; align-items: flex-start;
+    }
+    .alert-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .alert-warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+    .alert-info { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .alert-ok { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+
+    .scroll-list {
+      max-height: 360px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .section-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 4px 12px;
+    }
+    .section-head h3 {
+      margin: 0;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #57534e;
+    }
+    .add-btn {
+      background: transparent;
+      color: #e11d48;
+      font-size: 12px;
+      padding: 4px 8px;
+    }
+
+    .done-icon {
+      width: 64px; height: 64px;
+      border-radius: 50%;
+      background: #dcfce7;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 16px;
+      font-size: 32px;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 24px;
+      font-size: 11px;
+      color: #a8a29e;
+    }
+
+    .hidden { display: none !important; }
+
+    .row-buttons { display: flex; gap: 8px; }
+    .row-buttons .btn-secondary { flex: 0 0 auto; padding: 12px 16px; }
+    .row-buttons .btn-primary { flex: 1; }
+
+    @media (max-width: 480px) {
+      h1 { font-size: 24px; }
+      .card { padding: 18px; border-radius: 16px; }
+      .summary .val { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+
+    <header>
+      <div class="badge">💊 TAO • Coumadin</div>
+      <h1>Schema → Calendar</h1>
+      <p class="sub">Foto/PDF → Google Calendar automatico</p>
+    </header>
+
+    <!-- STEP UPLOAD -->
+    <section id="step-upload" class="card">
+      <label for="file" class="upload-zone" id="upload-zone">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <p>Tocca per caricare foto o PDF</p>
+        <p class="hint">JPG, PNG o PDF dello schema TAO</p>
+      </label>
+      <input type="file" id="file" accept="image/*,application/pdf" />
+    </section>
+
+    <!-- STEP PARSING -->
+    <section id="step-parsing" class="card hidden" style="text-align:center; padding: 48px 24px;">
+      <div class="loader"></div>
+      <p style="margin: 16px 0 4px; font-weight: 500;">Sto leggendo lo schema…</p>
+      <p class="sub" id="parsing-filename"></p>
+    </section>
+
+    <!-- STEP REVIEW -->
+    <section id="step-review" class="hidden">
+
+      <div id="alert-box"></div>
+
+      <div class="card">
+        <div class="summary">
+          <div><div class="val" id="stat-days">0</div><div class="lbl">giorni</div></div>
+          <div><div class="val" id="stat-total">0<span style="font-size:13px;color:#a8a29e;"> mg</span></div><div class="lbl">totale</div></div>
+          <div><div class="val" id="stat-avg">0<span style="font-size:13px;color:#a8a29e;"> mg/s</span></div><div class="lbl">media</div></div>
+        </div>
+      </div>
+
+      <div class="info-row" id="inr-info" style="display:none;">
+        <span style="font-size:18px;">🩸</span>
+        <div style="flex:1;">
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.1em;opacity:0.8;">Ultimo INR rilevato</div>
+          <div style="font-size:16px;font-weight:600;" id="inr-display">—</div>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <span style="color:#e11d48;">🔔</span>
+        <label>Promemoria farmaco ogni giorno</label>
+        <span class="static-value">14:00</span>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h3>Dosaggi giornalieri</h3>
+          <button class="add-btn" id="add-dose">+ Aggiungi</button>
+        </div>
+        <div class="scroll-list" id="dose-list"></div>
+      </div>
+
+      <div class="form-row">
+        <span style="color:#e11d48;">🩸</span>
+        <label for="control">Controllo INR (alle 07:00)</label>
+        <input type="date" id="control" />
+      </div>
+
+      <div class="row-buttons">
+        <button class="btn-secondary" id="btn-cancel">Annulla</button>
+        <button class="btn-primary" id="btn-export">
+          <span>📅 Aggiungi a Google Calendar</span>
+        </button>
+      </div>
+
+      <button class="btn-ghost" id="btn-download-ics">
+        oppure scarica file .ics
+      </button>
+
+    </section>
+
+    <!-- STEP DONE -->
+    <section id="step-done" class="card hidden" style="text-align:center;">
+      <div class="done-icon">✓</div>
+      <h2 style="font-family:Georgia,serif;font-weight:400;margin:0 0 8px;">Tutto sul calendario!</h2>
+      <p class="sub" id="done-msg">Gli eventi sono stati aggiunti al tuo Google Calendar.</p>
+      <p style="font-size:13px;color:#57534e;margin: 16px 0;">
+        Apri Google Calendar per verificare.
+      </p>
+      <button class="btn-secondary" id="btn-restart" style="margin-top:8px;">Carica un nuovo schema</button>
+    </section>
+
+    <footer>
+      Schema TAO • Solo uso personale • Verifica sempre con il medico
+    </footer>
+
+  </div>
+
+  <script>
+    // ============================================================
+    // CONFIGURAZIONE — INSERISCI QUI LE TUE CHIAVI
+    // ============================================================
+      const GEMINI_API_KEY = "AIzaSyB78c1SVYXFbHR-dbiY0X92KCrclcJcCkE";
+    const GOOGLE_CLIENT_ID = "344097448011-v2tghd32icm67gj4f4nt5a70gtajoq2c.apps.googleusercontent.com";
+    // ============================================================
+
+    // ORARI FISSI
+    const DOSE_REMINDER_HOUR = 14;
+    const DOSE_REMINDER_MIN = 0;
+    const CONTROL_HOUR = 7;
+    const CONTROL_MIN = 0;
+
+    const SCOPES = "https://www.googleapis.com/auth/calendar.events";
+    const DOSE_OPTIONS = [
+      { value: '0',     mg: 0,    label: 'Niente' },
+      { value: '1/4',   mg: 1.25, label: 'UN quarto (1,25 mg)' },
+      { value: '1/2',   mg: 2.5,  label: 'METÀ (2,5 mg)' },
+      { value: '3/4',   mg: 3.75, label: 'TRE quarti (3,75 mg)' },
+      { value: '1',     mg: 5.0,  label: 'UNA (5 mg)' },
+      { value: '1+1/4', mg: 6.25, label: 'UNA e un quarto (6,25 mg)' },
+      { value: '1+1/2', mg: 7.5,  label: 'UNA e METÀ (7,5 mg)' },
+      { value: '2',     mg: 10.0, label: 'DUE (10 mg)' },
+    ];
+
+    let state = {
+      doses: [],
+      controlDate: '',
+      inr: '',
+      targetInr: '',
+      weeklyDose: '',
+      accessToken: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const showStep = (name) => {
+      ['upload','parsing','review','done'].forEach(s => {
+        $('step-' + s).classList.toggle('hidden', s !== name);
+      });
+    };
+    const showAlert = (type, msg) => {
+      $('alert-box').innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+    };
+    const clearAlert = () => { $('alert-box').innerHTML = ''; };
+
+    $('file').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (f) handleFile(f);
+    });
+    const zone = $('upload-zone');
+    ['dragover','dragenter'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add('drag'); }));
+    ['dragleave','drop'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove('drag'); }));
+    zone.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
+
+    async function handleFile(file) {
+      $('parsing-filename').textContent = file.name;
+      showStep('parsing');
+      clearAlert();
+
+      try {
+        const base64 = await fileToBase64(file);
+        const result = await parseWithGemini(base64, file.type);
+        state.doses = (result.doses || []).sort((a,b) => a.date.localeCompare(b.date));
+        state.controlDate = result.control_date || '';
+        state.inr = result.inr || '';
+        state.targetInr = result.target_inr || '';
+        state.weeklyDose = result.weekly_dose || '';
+        renderReview();
+        showStep('review');
+      } catch (err) {
+        console.error(err);
+        showStep('review');
+        showAlert('error', '⚠️ Errore lettura: ' + err.message + '. Puoi inserire i dati manualmente con "+ Aggiungi".');
+        state.doses = [];
+        state.controlDate = '';
+        state.inr = '';
+        renderReview();
+      }
+    }
+
+    function fileToBase64(file) {
+      return new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result.split(',')[1]);
+        r.onerror = () => rej(new Error('Lettura file fallita'));
+        r.readAsDataURL(file);
+      });
+    }
+
+    async function parseWithGemini(base64, mimeType) {
+      if (!GEMINI_API_KEY || GEMINI_API_KEY.startsWith('INSERISCI')) {
+        throw new Error('Gemini API Key non configurata');
+      }
+
+      const prompt = `Sei un assistente che legge schemi della terapia anticoagulante orale (Coumadin) dell'ASST Nord Milano.
+
+Estrai TUTTI i giorni di terapia con relativa dose, l'INR attuale, l'INR target, la dose settimanale e la data del prossimo controllo.
+
+Lo schema mostra:
+- Una sezione in alto con: INR (valore attuale, es. "2,61"), Target INR (es. "2,5 (2-3)"), Dose Sett. (es. "30mg"), Prossimo Controllo (data)
+- Una griglia con righe (LUN MAR MER GIO VEN SAB DOM) e ogni cella contiene: il giorno del mese (es. "06 mag") e la dose come testo: "TRE quarti", "UNA", "METÀ", "UN quarto", "UNA e METÀ", "UNA e un quarto", "DUE" ecc.
+- Il giorno dell'appuntamento di controllo ha la scritta "CONTROLLO"
+
+Conversione dosi (Coumadin pastiglia = 5 mg):
+- "UN quarto" / "1/4" → 0.25 pastiglie = 1.25 mg
+- "METÀ" / "1/2" → 0.5 pastiglie = 2.5 mg
+- "TRE quarti" / "3/4" → 0.75 pastiglie = 3.75 mg
+- "UNA" / "1" → 1 pastiglia = 5 mg
+- "UNA e un quarto" → 1.25 = 6.25 mg
+- "UNA e METÀ" → 1.5 = 7.5 mg
+- "DUE" → 2 pastiglie = 10 mg
+
+Abbreviazioni mesi italiani: gen=01, feb=02, mar=03, apr=04, mag=05, giu=06, lug=07, ago=08, set=09, ott=10, nov=11, dic=12.
+Anno corrente: 2026.
+
+Rispondi SOLO con JSON valido in questo formato esatto, senza markdown, senza backticks:
+{
+  "inr": "2,61",
+  "target_inr": "2,5 (2-3)",
+  "weekly_dose": "30 mg",
+  "doses": [
+    {"date": "YYYY-MM-DD", "dose": "3/4", "mg": 3.75, "label": "TRE quarti"}
+  ],
+  "control_date": "YYYY-MM-DD"
+}
+
+Se una cella è vuota NON includerla. Includi solo i giorni con dose o con CONTROLLO (che va in control_date, non in doses).
+Se non trovi INR, target_inr o weekly_dose, lascia stringa vuota.`;
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`;
+
+      const body = {
+        contents: [{
+          parts: [
+            { inline_data: { mime_type: mimeType || 'image/jpeg', data: base64 } },
+            { text: prompt }
+          ]
+        }],
+        generationConfig: { temperature: 0.1, responseMimeType: "application/json" }
+      };
+
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+
+      if (!resp.ok) {
+        const errText = await resp.text();
+        throw new Error('API Gemini: ' + resp.status + ' - ' + errText.substring(0,200));
+      }
+
+      const data = await resp.json();
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const clean = text.replace(/```json|```/g, '').trim();
+      return JSON.parse(clean);
+    }
+
+    function renderReview() {
+      const tot = state.doses.reduce((s,d) => s + (parseFloat(d.mg)||0), 0);
+      const weeks = Math.max(1, Math.ceil(state.doses.length / 7));
+      $('stat-days').textContent = state.doses.length;
+      $('stat-total').innerHTML = tot.toFixed(2) + '<span style="font-size:13px;color:#a8a29e;"> mg</span>';
+      $('stat-avg').innerHTML = (tot/weeks).toFixed(1) + '<span style="font-size:13px;color:#a8a29e;"> mg/s</span>';
+
+      if (state.inr) {
+        $('inr-info').style.display = 'flex';
+        const parts = [];
+        parts.push('INR: <strong>' + state.inr + '</strong>');
+        if (state.targetInr) parts.push('Target: <strong>' + state.targetInr + '</strong>');
+        if (state.weeklyDose) parts.push('Dose sett.: <strong>' + state.weeklyDose + '</strong>');
+        $('inr-display').innerHTML = parts.join(' • ');
+      } else {
+        $('inr-info').style.display = 'none';
+      }
+
+      const list = $('dose-list');
+      list.innerHTML = '';
+      state.doses.forEach((d, i) => {
+        const dt = new Date(d.date);
+        const wd = dt.toLocaleDateString('it-IT', { weekday: 'short' }).toUpperCase();
+        const dn = dt.toLocaleDateString('it-IT', { day: '2-digit', month: 'short' });
+        const row = document.createElement('div');
+        row.className = 'dose-row';
+        row.innerHTML = `
+          <div class="dose-date"><div class="day">${wd}</div><div class="num">${dn}</div></div>
+          <select data-i="${i}">
+            ${DOSE_OPTIONS.map(o => `<option value="${o.value}" ${o.value===d.dose?'selected':''}>${o.label}</option>`).join('')}
+          </select>
+          <button class="del" data-i="${i}" title="Rimuovi">×</button>
+        `;
+        list.appendChild(row);
+      });
+
+      list.querySelectorAll('select').forEach(s => {
+        s.addEventListener('change', (e) => {
+          const i = parseInt(e.target.dataset.i);
+          const opt = DOSE_OPTIONS.find(o => o.value === e.target.value);
+          state.doses[i] = { ...state.doses[i], dose: opt.value, mg: opt.mg, label: opt.label.split(' (')[0] };
+          renderReview();
+        });
+      });
+      list.querySelectorAll('.del').forEach(b => {
+        b.addEventListener('click', (e) => {
+          const i = parseInt(e.currentTarget.dataset.i);
+          state.doses.splice(i, 1);
+          renderReview();
+        });
+      });
+
+      $('control').value = state.controlDate || '';
+    }
+
+    $('add-dose').addEventListener('click', () => {
+      const last = state.doses[state.doses.length-1]?.date || new Date().toISOString().split('T')[0];
+      const nd = new Date(last); nd.setDate(nd.getDate()+1);
+      state.doses.push({ date: nd.toISOString().split('T')[0], dose: '1', mg: 5, label: 'UNA' });
+      renderReview();
+    });
+    $('control').addEventListener('change', e => state.controlDate = e.target.value);
+    $('btn-cancel').addEventListener('click', () => { state.doses = []; state.controlDate=''; state.inr=''; showStep('upload'); clearAlert(); });
+    $('btn-restart').addEventListener('click', () => { state.doses = []; state.controlDate=''; state.inr=''; showStep('upload'); clearAlert(); });
+
+    function toLocalIsoDateTime(dateStr, hour, minute) {
+      const d = new Date(dateStr + 'T00:00:00');
+      d.setHours(hour, minute, 0, 0);
+      const pad = (n) => String(n).padStart(2,'0');
+      const tzOffset = -d.getTimezoneOffset();
+      const sign = tzOffset >= 0 ? '+' : '-';
+      const abs = Math.abs(tzOffset);
+      const tz = `${sign}${pad(Math.floor(abs/60))}:${pad(abs%60)}`;
+      return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(hour)}:${pad(minute)}:00${tz}`;
+    }
+
+    let tokenClient = null;
+
+    function initGoogleAuth() {
+      if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.startsWith('INSERISCI')) {
+        showAlert('error', 'OAuth Client ID non configurato');
+        return;
+      }
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: SCOPES,
+        callback: async (resp) => {
+          if (resp.error) {
+            showAlert('error', 'Login fallito: ' + resp.error);
+            $('btn-export').disabled = false;
+            return;
+          }
+          state.accessToken = resp.access_token;
+          await pushToCalendar();
+        }
+      });
+    }
+
+    $('btn-export').addEventListener('click', async () => {
+      if (state.doses.length === 0 && !state.controlDate) {
+        showAlert('warn', 'Nessun evento da aggiungere');
+        return;
+      }
+      $('btn-export').disabled = true;
+      clearAlert();
+
+      if (typeof google === 'undefined' || !google.accounts) {
+        showAlert('error', 'Google non caricato. Ricarica la pagina.');
+        $('btn-export').disabled = false;
+        return;
+      }
+      if (!tokenClient) initGoogleAuth();
+      if (state.accessToken) {
+        await pushToCalendar();
+      } else {
+        tokenClient.requestAccessToken();
+      }
+    });
+
+    async function pushToCalendar() {
+      const events = buildEvents();
+      let success = 0, failed = 0;
+      const errors = [];
+
+      for (const ev of events) {
+        try {
+          const resp = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
+            method: 'POST',
+            headers: {
+              'Authorization': 'Bearer ' + state.accessToken,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(ev)
+          });
+          if (resp.ok) success++;
+          else { failed++; errors.push(await resp.text()); }
+        } catch (e) {
+          failed++; errors.push(e.message);
+        }
+      }
+
+      if (failed === 0) {
+        $('done-msg').textContent = `${success} eventi aggiunti al tuo Google Calendar.`;
+        showStep('done');
+      } else {
+        showAlert('error', `Aggiunti ${success} eventi su ${events.length}. ${failed} errori. ${errors[0]?.substring(0,150) || ''}`);
+        $('btn-export').disabled = false;
+      }
+    }
+
+    function buildEvents() {
+      const events = [];
+
+      state.doses.forEach(d => {
+        const start = toLocalIsoDateTime(d.date, DOSE_REMINDER_HOUR, DOSE_REMINDER_MIN);
+        const end = toLocalIsoDateTime(d.date, DOSE_REMINDER_HOUR, DOSE_REMINDER_MIN + 15);
+        events.push({
+          summary: `💊 Coumadin ${d.label} (${d.mg} mg)`,
+          description: `Dose: ${d.dose} pastiglia\nQuantità: ${d.mg} mg\nFarmaco: Coumadin 5mg`,
+          start: { dateTime: start, timeZone: 'Europe/Rome' },
+          end: { dateTime: end, timeZone: 'Europe/Rome' },
+          reminders: {
+            useDefault: false,
+            overrides: [{ method: 'popup', minutes: 0 }]
+          }
+        });
+      });
+
+      if (state.controlDate) {
+        const start = toLocalIsoDateTime(state.controlDate, CONTROL_HOUR, CONTROL_MIN);
+        const end = toLocalIsoDateTime(state.controlDate, CONTROL_HOUR + 1, CONTROL_MIN);
+
+        const descLines = [];
+        descLines.push('Appuntamento per controllo INR');
+        descLines.push('');
+        if (state.inr) descLines.push(`📊 Ultimo INR rilevato: ${state.inr}`);
+        if (state.targetInr) descLines.push(`🎯 Target INR: ${state.targetInr}`);
+        if (state.weeklyDose) descLines.push(`💊 Dose settimanale: ${state.weeklyDose}`);
+        descLines.push('');
+        descLines.push('📍 ASST Nord Milano - PO Sesto S.G. Bassini');
+        descLines.push('U.O. Trasfusionale');
+        descLines.push('☎ 02-57999396');
+        descLines.push('🕒 Orari: 09:00-10:30 / 13:15-14:15');
+
+        events.push({
+          summary: state.inr ? `🩸 CONTROLLO INR (ultimo: ${state.inr})` : '🩸 CONTROLLO INR - Coumadin',
+          description: descLines.join('\n'),
+          location: 'ASST Nord Milano - PO Sesto San Giovanni Bassini',
+          start: { dateTime: start, timeZone: 'Europe/Rome' },
+          end: { dateTime: end, timeZone: 'Europe/Rome' },
+          reminders: {
+            useDefault: false,
+            overrides: [
+              { method: 'popup', minutes: 24*60 },
+              { method: 'popup', minutes: 60 }
+            ]
+          },
+          colorId: '11'
+        });
+      }
+
+      return events;
+    }
+
+    $('btn-download-ics').addEventListener('click', () => {
+      if (state.doses.length === 0 && !state.controlDate) {
+        showAlert('warn', 'Nessun evento da esportare');
+        return;
+      }
+      const ics = buildICS();
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `coumadin-${state.doses[0]?.date || 'schema'}.ics`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    function buildICS() {
+      const stamp = new Date().toISOString().replace(/[-:]/g,'').split('.')[0] + 'Z';
+      const escape = (s) => String(s).replace(/[,;\\]/g, m => '\\'+m).replace(/\n/g, '\\n');
+      const events = [];
+
+      state.doses.forEach((d, i) => {
+        const dateStr = d.date.replace(/-/g,'');
+        const startTime = String(DOSE_REMINDER_HOUR).padStart(2,'0') + String(DOSE_REMINDER_MIN).padStart(2,'0') + '00';
+        const endTime = String(DOSE_REMINDER_HOUR).padStart(2,'0') + String(DOSE_REMINDER_MIN+15).padStart(2,'0') + '00';
+        events.push([
+          'BEGIN:VEVENT',
+          `UID:coumadin-${dateStr}-${i}@bergamin`,
+          `DTSTAMP:${stamp}`,
+          `DTSTART;TZID=Europe/Rome:${dateStr}T${startTime}`,
+          `DTEND;TZID=Europe/Rome:${dateStr}T${endTime}`,
+          `SUMMARY:💊 Coumadin ${d.label} (${d.mg} mg)`,
+          `DESCRIPTION:${escape(`Dose: ${d.dose} pastiglia\nQuantità: ${d.mg} mg`)}`,
+          'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:Promemoria Coumadin`,
+          'TRIGGER:PT0M','END:VALARM',
+          'END:VEVENT'
+        ].join('\r\n'));
+      });
+
+      if (state.controlDate) {
+        const dateStr = state.controlDate.replace(/-/g,'');
+        const startTime = String(CONTROL_HOUR).padStart(2,'0') + String(CONTROL_MIN).padStart(2,'0') + '00';
+        const endTime = String(CONTROL_HOUR+1).padStart(2,'0') + String(CONTROL_MIN).padStart(2,'0') + '00';
+        const desc = [
+          'Appuntamento per controllo INR',
+          state.inr ? 'Ultimo INR: ' + state.inr : '',
+          state.targetInr ? 'Target: ' + state.targetInr : '',
+          state.weeklyDose ? 'Dose sett.: ' + state.weeklyDose : '',
+          'ASST Nord Milano - PO Sesto S.G. Bassini',
+          'Tel. 02-57999396'
+        ].filter(Boolean).join('\n');
+        events.push([
+          'BEGIN:VEVENT',
+          `UID:coumadin-ctrl-${dateStr}@bergamin`,
+          `DTSTAMP:${stamp}`,
+          `DTSTART;TZID=Europe/Rome:${dateStr}T${startTime}`,
+          `DTEND;TZID=Europe/Rome:${dateStr}T${endTime}`,
+          `SUMMARY:🩸 CONTROLLO INR${state.inr ? ' (ultimo: ' + state.inr + ')' : ''}`,
+          `DESCRIPTION:${escape(desc)}`,
+          'LOCATION:ASST Nord Milano - PO Sesto San Giovanni Bassini',
+          'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Controllo INR domani',
+          'TRIGGER:-P1D','END:VALARM',
+          'END:VEVENT'
+        ].join('\r\n'));
+      }
+
+      return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//TAO Calendar//IT','CALSCALE:GREGORIAN','METHOD:PUBLISH',...events,'END:VCALENDAR'].join('\r\n');
+    }
+
+    window.addEventListener('load', () => {
+      const tryInit = () => {
+        if (typeof google !== 'undefined' && google.accounts && google.accounts.oauth2) {
+          initGoogleAuth();
+        } else {
+          setTimeout(tryInit, 300);
+        }
+      };
+      tryInit();
+    });
+  </script>
+</body>
+</html>
